@@ -367,11 +367,15 @@ async function onHeroPlayClick() {
 
 function playSongNow(track_id, title) {
   const isPlaying = ST && ST.is_playing;
-  return post('/api/play_track', { track_id }, isPlaying ? `⚡ 正在丝滑切入《${title}》...` : `▶ 正在装碟开播《${title}》...`);
+  const waitHint = (ST && ST.timing_mode === 'phrase_lock') ? '⏳ 已预约：等当前完整乐句播完后自动切入' : '⚡ 正在切入';
+  return post('/api/play_track', { track_id }, isPlaying ? `${waitHint}《${title}》` : `▶ 正在装碟开播《${title}》...`);
 }
 
 function dk(deck, action, value = 0) { return post('/api/mixxx/deck', { deck, action, value }); }
-function tr(style) { return post('/api/mixxx/transition', { style }, '⚡ 正在执行 Mixxx 4 轨切歌...'); }
+function tr(style) {
+  const waitHint = (ST && ST.timing_mode === 'phrase_lock') ? '⏳ 已预约切歌：正在等当前完整段落播完，结束后自动接歌' : '⚡ 正在执行 Mixxx 4 轨切歌...';
+  return post('/api/mixxx/transition', { style }, waitHint);
+}
 function setMode(body) { return post('/api/mode', body); }
 function toggleAutoMix() {
   const next = !(ST && ST.auto_mix_enabled);
@@ -548,7 +552,8 @@ async function refresh() {
 
     const cdEl = document.getElementById('autoCountdown');
     if (ST.transitioning) {
-      cdEl.textContent = '⚡ 正在混音切歌：' + (ST.transition_label || '');
+      const lbl = ST.transition_label || '';
+      cdEl.textContent = lbl.startsWith('⏳') ? lbl : ('⚡ 正在混音切歌：' + lbl);
       cdEl.className = 'badge busy';
     } else if (playing && ST.auto_mix_enabled && typeof ST.auto_cut_remaining_sec === 'number') {
       cdEl.textContent = `⏱ 约 ${ST.auto_cut_remaining_sec} 秒后自动混音切下一首`;

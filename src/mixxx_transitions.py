@@ -372,51 +372,62 @@ class _SmoothMidiCache:
 def wait_for_phrase_or_downbeat(
     from_track: dict[str, Any] | None,
     from_elapsed_sec: float,
+    from_dur_sec: float,
     eff_bpm: float,
     timing_mode: str,
     sleep_abortable: Callable[[float], bool],
     status_cb: Callable[[str], None] | None = None,
 ) -> bool:
-    """Wait cleanly for either:
-      - `phrase_lock`: next true 4-bar / 8-bar structural phrase boundary (up to 7.5s max wait), OR
-      - `loop_out` / immediate: next Bar-1 downbeat (up to 2.0s max wait).
-    Returns True if aborted.
+    """Wait cleanly for a COMPLETE musical section before starting the transition:
+      - `phrase_lock`: ALWAYS waits for the next FULL 8-bar phrase boundary (up to 26s,
+        never cutting mid-phrase on a random single bar!). Only uses 4-bar if the song
+        has less than 8s left after the 8-bar boundary.
+      - `loop_out`: waits for the next Bar-1 downbeat so the 4-beat drum loop snaps cleanly.
+    Emits live countdown updates via `status_cb` every 0.25s. Returns True if aborted.
     """
     prof = (from_track or {}).get("profile") or {}
     p4 = prof.get("phrase_4_bars") or []
     p8 = prof.get("phrase_8_bars") or []
     downbeats = (from_track or {}).get("downbeats") or []
 
+    safe_end = max(from_elapsed_sec + 1.0, from_dur_sec - 8.0) if from_dur_sec > 15.0 else from_elapsed_sec + 30.0
     wait_s = 0.0
-    target_kind = "第1拍"
+    target_kind = "当前小节"
 
     if timing_mode == "phrase_lock" and (p8 or p4):
-        nxt8 = next((t for t in p8 if t >= from_elapsed_sec + 0.12), None)
-        nxt4 = next((t for t in p4 if t >= from_elapsed_sec + 0.12), None)
-        if nxt8 is not None and (nxt8 - from_elapsed_sec) <= 7.5:
+        nxt8 = next((t for t in p8 if from_elapsed_sec + 0.15 <= t <= safe_end), None)
+        nxt4 = next((t for t in p4 if from_elapsed_sec + 0.15 <= t <= safe_end), None)
+        if nxt8 is not None and (nxt8 - from_elapsed_sec) <= 26.0:
             wait_s = nxt8 - from_elapsed_sec
-            target_kind = "8小节乐句拐点"
-        elif nxt4 is not None and (nxt4 - from_elapsed_sec) <= 6.5:
+            target_kind = "完整 8 小节段落"
+        elif nxt4 is not None and (nxt4 - from_elapsed_sec) <= 14.0:
             wait_s = nxt4 - from_elapsed_sec
-            target_kind = "4小节乐句拐点"
+            target_kind = "完整 4 小节段落"
 
     if wait_s <= 0.0 and downbeats:
         nxt_db = next((db for db in downbeats if db >= from_elapsed_sec + 0.06), None)
         if nxt_db is not None:
             cand = nxt_db - from_elapsed_sec
-            if 0.04 <= cand <= 2.2:
+            if 0.05 <= cand <= 4.5:
                 wait_s = cand
-                target_kind = "小节第1拍"
-            elif cand > 2.2:
+                target_kind = "本小节结束"
+            elif cand > 4.5:
                 beat_s = 60.0 / max(75.0, min(165.0, eff_bpm))
                 wait_s = cand % beat_s
                 target_kind = "下一拍"
 
-    if wait_s >= 0.06:
-        if status_cb and wait_s >= 0.45:
-            status_cb(f"⏳ 等待{target_kind} ({wait_s:.1f}s)...")
-        return sleep_abortable(wait_s)
-    return False
+    if wait_s < 0.06:
+        return False
+
+    end_t = time.monotonic() + wait_s
+    while True:
+        rem = end_t - time.monotonic()
+        if rem <= 0.01:
+            return False
+        if status_cb:
+            status_cb(f"⏳ 已预约：等{target_kind}播完（剩 {rem:.1f}s）")
+        if sleep_abortable(min(0.25, rem)):
+            return True
 
 
 def _spawn_invisible_tempo_ramp(dj: MixxxController, deck: int, start_rate: float, ramp_sec: float = 10.0) -> None:
@@ -542,11 +553,10 @@ def run_smooth_transition(
         _release_master_sync_with_ramp()
         return False
 
-    # 2. Phrase-Lock OR Bar-1 Quantize Wait before launching transition!
+    # 2. Phrase-Lock OR Bar-1 Quantize Wait before launching ANY transition!
     wait_mode = "loop_out" if eff == "loop_out_blend" else timing_mode
-    if eff in ("silk_32beat_blend", "loop_out_blend", "stem_acapella_bridge", "stem_drum_transplant", "lpf_dark_swell", "echo_cloud_bridge", "loop_compress_bridge"):
-        if wait_for_phrase_or_downbeat(from_track, from_elapsed, eff_bpm, wait_mode, sleep_abortable, status_cb=status_cb):
-            return False
+    if wait_for_phrase_or_downbeat(from_track, from_elapsed, from_dur, eff_bpm, wait_mode, sleep_abortable, status_cb=status_cb):
+        return False
 
     if status_cb:
         status_cb(SMOOTH_STYLE_NAMES.get(eff, eff))
