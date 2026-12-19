@@ -20,6 +20,7 @@ memory/track_profiles.json
 memory/dj_taste.json
 memory/transition_log.jsonl
 memory/user_preferences.json
+memory/collective_consent.json
 
 # OS / Editor
 .DS_Store

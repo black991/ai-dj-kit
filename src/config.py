@@ -23,7 +23,9 @@ PREFS_JSON = MEMORY_DIR / "user_preferences.json"
 TASTE_JSON = MEMORY_DIR / "dj_taste.json"
 TRANSITION_LOG_JSONL = MEMORY_DIR / "transition_log.jsonl"
 COLLECTIVE_RANKER_JSON = MEMORY_DIR / "collective_ranker.json"
+COLLECTIVE_CONSENT_JSON = MEMORY_DIR / "collective_consent.json"
 COLLECTIVE_OUTBOX_JSONL = DATA_DIR / "exports" / "anon_feedback_outbox.jsonl"
+COLLECTIVE_SUGGESTIONS_JSONL = DATA_DIR / "exports" / "anon_suggestions_outbox.jsonl"
 
 MAP_DIR = KIT_ROOT / "mixxx_mapping"
 CONSOLE_HTML = Path(__file__).resolve().parent / "mixxx_console.html"
@@ -32,8 +34,14 @@ MIDI_PORT_SUBSTRING = os.environ.get("AI_DJ_MIDI_PORT", "FLMCP Req")
 CONSOLE_HOST = os.environ.get("AI_DJ_HOST", "127.0.0.1")
 CONSOLE_PORT = int(os.environ.get("AI_DJ_PORT", "8787"))
 
-# Opt-in only (disabled by default!). Set AI_DJ_COLLECTIVE_UPLOAD_URL if hosting a central endpoint.
+# Collective anonymous telemetry & distillation endpoints
+# Set AI_DJ_COLLECTIVE_UPLOAD_URL to your deployed Cloudflare Worker `/ingest` URL to enable live auto-upload.
 COLLECTIVE_UPLOAD_URL = os.environ.get("AI_DJ_COLLECTIVE_UPLOAD_URL", "").strip()
+COLLECTIVE_RANKER_URL = os.environ.get(
+    "AI_DJ_COLLECTIVE_RANKER_URL",
+    "https://raw.githubusercontent.com/black991/ai-dj-kit/main/memory/collective_ranker.json",
+).strip()
+COLLECTIVE_CLIENT_TIER = os.environ.get("AI_DJ_CLIENT_TIER", "standard").strip().lower()  # "standard" or "pro"
 
 
 def detect_mixxx_dir() -> Path:

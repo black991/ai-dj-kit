@@ -293,6 +293,13 @@
         </div>
       </div>
       <div id="logBox" class="log">正在连接 Mixxx 2.6...</div>
+      <div class="row" style="justify-content:space-between; font-size:11.5px; color:var(--muted); border-top:1px solid var(--border); padding-top:8px;">
+        <span id="colStatus">🌐 匿名蒸馏反馈：加载中...（仅上传数值特征与脱敏建议，绝不上传音频/歌名/路径）</span>
+        <span class="row">
+          <button id="btnColToggle" style="padding:3px 9px; font-size:11px;" onclick="toggleCollective()">切换开关</button>
+          <button style="padding:3px 9px; font-size:11px;" onclick="pullRanker()">🔄 拉取最新权重</button>
+        </span>
+      </div>
     </div>
   </details>
 
@@ -640,8 +647,29 @@ async function refresh() {
   }
 }
 
+let COL_OPT = false;
+async function refreshCollective() {
+  try {
+    const c = await (await fetch('/api/collective/status')).json();
+    COL_OPT = !!c.opt_in;
+    const rk = c.ranker_loaded ? `模型 v${(c.ranker_meta && c.ranker_meta.num_records) || 0}样本 (准确率 ${Math.round(((c.ranker_meta && c.ranker_meta.val_accuracy) || 0) * 100)}%)` : '暂未加载群体模型';
+    document.getElementById('colStatus').textContent = `🌐 匿名蒸馏反馈：${COL_OPT ? '已开启' : '已关闭'} · 待上传 ${c.outbox_records || 0} 条 · ${rk}（仅匿名数值特征与脱敏建议，绝不上传音频/歌名/路径）`;
+    document.getElementById('btnColToggle').textContent = COL_OPT ? '关闭匿名反馈' : '开启匿名反馈';
+  } catch (e) {}
+}
+async function toggleCollective() {
+  await post('/api/collective/optin', { opt_in: !COL_OPT });
+  refreshCollective();
+}
+async function pullRanker() {
+  const r = await post('/api/collective/pull', {});
+  showToast(r && r.ok ? '✅ 已更新最新群体蒸馏排序模型' : ('ℹ️ ' + ((r && r.msg) || '暂无远程更新')));
+  refreshCollective();
+}
+
 setInterval(refresh, 750);
 refresh();
+refreshCollective();
 </script>
 </body>
 </html>

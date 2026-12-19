@@ -43,13 +43,18 @@ from mixxx_transitions import (
     run_smooth_transition,
 )
 from collective_learning import (
-    anonymize_feedback_event,
+    anonymize_signal_event,
     append_anonymized_event,
+    flush_outbox_to_endpoint,
     load_distilled_ranker,
+    pull_remote_ranker,
 )
 from config import (
+    COLLECTIVE_CLIENT_TIER,
+    COLLECTIVE_CONSENT_JSON,
     COLLECTIVE_OUTBOX_JSONL,
     COLLECTIVE_RANKER_JSON,
+    COLLECTIVE_RANKER_URL,
     COLLECTIVE_UPLOAD_URL,
     CONSOLE_HOST,
     CONSOLE_HTML,
@@ -308,8 +313,9 @@ class MixxxCompanionController:
         self.transition_label: str = ""
         self.last_pairwise_reason: str = ""
         self.taste: dict[str, Any] = {"style_scores": {}, "pair_style_scores": {}, "notes": [], "counts": {"up": 0, "down": 0}}
-        self.collective_opt_in: bool = False
+        self.collective_opt_in: bool = self._load_collective_consent()
         self.collective_model: dict[str, Any] | None = load_distilled_ranker(COLLECTIVE_RANKER_JSON)
+        self._active_transition_ctx: dict[str, Any] | None = None
         self._load_taste()
         self._abort_flag: bool = False
         self.planned_style: str = "auto"
@@ -343,6 +349,7 @@ class MixxxCompanionController:
         deploy_mixxx_files_and_clean_db(self.library)
         self.connect_midi()
         threading.Thread(target=self._bg_telemetry_and_director_loop, daemon=True).start()
+        threading.Thread(target=self._bg_collective_sync_loop, daemon=True).start()
 
     def log(self, msg: str) -> None:
         ts = datetime.now().strftime("%H:%M:%S")
@@ -775,6 +782,77 @@ class MixxxCompanionController:
         self.log("🧹 已清空待播队列")
         return {"ok": True}
 
+    def _load_collective_consent(self) -> bool:
+        if COLLECTIVE_CONSENT_JSON.is_file():
+            try:
+                return bool(json.loads(COLLECTIVE_CONSENT_JSON.read_text(encoding="utf-8")).get("opt_in", False))
+            except Exception:
+                return False
+        # Auto-enable transparent anonymous telemetry only when a collector endpoint is configured
+        return bool(COLLECTIVE_UPLOAD_URL)
+
+    def _save_collective_consent(self, opt_in: bool) -> None:
+        try:
+            COLLECTIVE_CONSENT_JSON.parent.mkdir(parents=True, exist_ok=True)
+            COLLECTIVE_CONSENT_JSON.write_text(
+                json.dumps({"opt_in": bool(opt_in), "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}, indent=2),
+                encoding="utf-8",
+            )
+        except Exception:
+            pass
+
+    def _emit_collective_signal(
+        self,
+        *,
+        signal: str,
+        style: str,
+        from_track: dict[str, Any] | None,
+        to_track: dict[str, Any] | None,
+        timing_mode: str | None = None,
+        note: str = "",
+    ) -> None:
+        if not self.collective_opt_in or not style:
+            return
+        b1 = float((from_track or {}).get("bpm") or 120.0)
+        b2 = float((to_track or {}).get("bpm") or 120.0)
+        diff_pct, rel = effective_bpm_relation(b1, b2)
+        cam_d = camelot_distance(str((from_track or {}).get("camelot", "")), str((to_track or {}).get("camelot", "")))
+        anon = anonymize_signal_event(
+            signal=signal,
+            style=style,
+            bpm_diff_pct=diff_pct,
+            bpm_rel=rel,
+            camelot_dist=cam_d,
+            from_outro_type=str(((from_track or {}).get("profile") or {}).get("outro_type") or "unknown"),
+            to_intro_type=str(((to_track or {}).get("profile") or {}).get("intro_type") or "unknown"),
+            genre_mode=self.genre_mode,
+            timing_mode=timing_mode or self.timing_mode,
+            client_tier=COLLECTIVE_CLIENT_TIER,
+            note=note,
+        )
+        if anon is not None:
+            append_anonymized_event(COLLECTIVE_OUTBOX_JSONL, anon)
+
+    def _bg_collective_sync_loop(self) -> None:
+        """Quietly pull latest distilled ranker on startup and auto-flush outbox every 60s."""
+        try:
+            if COLLECTIVE_RANKER_URL:
+                res = pull_remote_ranker(COLLECTIVE_RANKER_URL, COLLECTIVE_RANKER_JSON, timeout=6.0)
+                if res.get("ok"):
+                    with self.lock:
+                        self.collective_model = load_distilled_ranker(COLLECTIVE_RANKER_JSON)
+                    self.log(f"🌐 已同步最新群体蒸馏排序模型 ({res.get('num_records', 0)} 条样本)")
+        except Exception:
+            pass
+
+        while True:
+            time.sleep(60.0)
+            try:
+                if self.collective_opt_in and COLLECTIVE_UPLOAD_URL:
+                    flush_outbox_to_endpoint(COLLECTIVE_OUTBOX_JSONL, COLLECTIVE_UPLOAD_URL, timeout=6.0)
+            except Exception:
+                pass
+
     def _load_taste(self) -> None:
         if TASTE_JSON.is_file():
             try:
@@ -834,26 +912,17 @@ class MixxxCompanionController:
         self._save_taste()
         if lt:
             self._append_transition_log({"event": "feedback", "transition_id": lt.get("id"), "rating": rating, "note": note, "style": target_style, "at": datetime.now().isoformat(timespec="seconds")})
-            if self.collective_opt_in and rating in ("up", "down") and target_style:
+            if rating in ("up", "down") and target_style:
                 ft = self.by_id.get(lt.get("from_id")) if lt.get("from_id") else None
                 tt = self.by_id.get(lt.get("to_id")) if lt.get("to_id") else None
-                b1 = float((ft or {}).get("bpm") or 120.0)
-                b2 = float((tt or {}).get("bpm") or 120.0)
-                diff_pct, rel = effective_bpm_relation(b1, b2)
-                cam_d = camelot_distance(str((ft or {}).get("camelot", "")), str((tt or {}).get("camelot", "")))
-                anon = anonymize_feedback_event(
+                self._emit_collective_signal(
+                    signal="explicit_up" if rating == "up" else "explicit_down",
                     style=target_style,
-                    bpm_diff_pct=diff_pct,
-                    bpm_rel=rel,
-                    camelot_dist=cam_d,
-                    from_outro_type=str(((ft or {}).get("profile") or {}).get("outro_type") or "unknown"),
-                    to_intro_type=str(((tt or {}).get("profile") or {}).get("intro_type") or "unknown"),
-                    genre_mode=self.genre_mode,
+                    from_track=ft,
+                    to_track=tt,
                     timing_mode=str(lt.get("timing_mode") or self.timing_mode),
-                    rating=rating,
+                    note=note,
                 )
-                if anon is not None:
-                    append_anonymized_event(COLLECTIVE_OUTBOX_JSONL, anon)
         label = SMOOTH_STYLE_NAMES.get(target_style or "", target_style or "")
         self.log(f"📝 已记住你的听感: {'👍' if rating == 'up' else '👎' if rating == 'down' else '💬'} {label} {note}")
         return {"ok": True, "style": target_style, "style_label": label}
@@ -1067,8 +1136,19 @@ class MixxxCompanionController:
 
     def abort_transition_and_reset(self) -> dict[str, Any]:
         with self.lock:
+            was_tr = self.transitioning
+            tr_ctx = self._active_transition_ctx
+            self._active_transition_ctx = None
             self._abort_flag = True
             act = self.active_deck
+        if was_tr and tr_ctx:
+            self._emit_collective_signal(
+                signal="abort",
+                style=tr_ctx["style"],
+                from_track=tr_ctx.get("from_track"),
+                to_track=tr_ctx.get("to_track"),
+                timing_mode=tr_ctx.get("timing_mode"),
+            )
         time.sleep(0.25)
         if self.dj:
             t1 = self.deck_tracks.get(1)
@@ -1200,11 +1280,24 @@ class MixxxCompanionController:
                 else:
                     eff = map_style_to_mixxx(style)
                     why = f"用户指定招式（当前乐句模式：{'等乐句拐点' if self.timing_mode == 'phrase_lock' else 'Loop-Out 造乐尾'}）"
+                    # Capture high-value implicit Pro DJ pairwise override signal!
+                    ai_pick, _ = design_pairwise_transition(
+                        from_track, to_track, from_elapsed_sec=from_out_sec,
+                        genre_mode=self.genre_mode, recent_styles=self.recent_styles,
+                        timing_mode=self.timing_mode, manual_urgent=True,
+                        taste=self.taste, collective_model=self.collective_model,
+                    )
+                    if ai_pick != eff:
+                        self._emit_collective_signal(signal="override_rejected", style=ai_pick, from_track=from_track, to_track=to_track)
+                        self._emit_collective_signal(signal="override_chosen", style=eff, from_track=from_track, to_track=to_track)
 
                 label_cn = SMOOTH_STYLE_NAMES.get(eff, eff)
                 with self.lock:
                     self.transition_label = label_cn
                     self.last_pairwise_reason = why
+                    self._active_transition_ctx = {
+                        "style": eff, "from_track": from_track, "to_track": to_track, "timing_mode": self.timing_mode,
+                    }
                     self.recent_styles.append(eff)
                     if len(self.recent_styles) > 6:
                         self.recent_styles = self.recent_styles[-6:]
@@ -1254,7 +1347,10 @@ class MixxxCompanionController:
                         "to_label": to_track["label"] if to_track else f"Deck {to_d}",
                     }
                     next_preload = self.queue[0] if self.queue else None
+                    self._active_transition_ctx = None
                     lt_snapshot = dict(self.last_transition)
+                # Weak positive implicit signal: DJ let the transition complete cleanly without aborting
+                self._emit_collective_signal(signal="accept", style=eff, from_track=from_track, to_track=to_track)
                 self._append_transition_log({"event": "transition", **lt_snapshot})
                 self.log(f"✅ 丝滑切歌完成 ➔ 主碟 Deck {to_d}《{to_track['label'] if to_track else to_d}》")
 
@@ -1815,9 +1911,26 @@ def api_collective_status() -> dict[str, Any]:
 
 @app.post("/api/collective/optin")
 def api_collective_optin(payload: dict[str, Any]) -> dict[str, Any]:
-    ctrl.collective_opt_in = bool(payload.get("opt_in", False))
-    ctrl.log(f"🌐 群体匿名学习: {'已开启（仅记录纯数值特征）' if ctrl.collective_opt_in else '已关闭'}")
-    return {"ok": True, "opt_in": ctrl.collective_opt_in}
+    val = bool(payload.get("opt_in", False))
+    ctrl.collective_opt_in = val
+    ctrl._save_collective_consent(val)
+    ctrl.log(f"🌐 群体匿名学习: {'已开启（仅记录纯数值特征与脱敏建议）' if val else '已关闭'}")
+    return {"ok": True, "opt_in": val}
+
+
+@app.post("/api/collective/flush")
+def api_collective_flush() -> dict[str, Any]:
+    if not COLLECTIVE_UPLOAD_URL:
+        return {"ok": False, "msg": "未配置 AI_DJ_COLLECTIVE_UPLOAD_URL"}
+    return flush_outbox_to_endpoint(COLLECTIVE_OUTBOX_JSONL, COLLECTIVE_UPLOAD_URL)
+
+
+@app.post("/api/collective/pull")
+def api_collective_pull() -> dict[str, Any]:
+    res = pull_remote_ranker(COLLECTIVE_RANKER_URL, COLLECTIVE_RANKER_JSON)
+    if res.get("ok"):
+        ctrl.collective_model = load_distilled_ranker(COLLECTIVE_RANKER_JSON)
+    return res
 
 
 @app.post("/api/collective/reload_ranker")

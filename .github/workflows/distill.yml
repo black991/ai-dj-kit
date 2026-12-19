@@ -1,0 +1,54 @@
+name: Auto Distill Collective DJ Ranker
+
+on:
+  schedule:
+    - cron: "0 3 * * *" # Daily 03:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  distill:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch anonymized events from collector (if configured)
+        env:
+          EXPORT_URL: ${{ secrets.COLLECTIVE_EXPORT_URL }}
+          EXPORT_TOKEN: ${{ secrets.COLLECTIVE_EXPORT_TOKEN }}
+        run: |
+          if [ -n "$EXPORT_URL" ] && [ -n "$EXPORT_TOKEN" ]; then
+            curl -fsSL -H "Authorization: Bearer $EXPORT_TOKEN" "$EXPORT_URL" -o collective_inbox/remote_collector.jsonl || true
+            wc -l collective_inbox/remote_collector.jsonl || true
+          else
+            echo "COLLECTIVE_EXPORT_URL/TOKEN not set yet; using collective_inbox/*.jsonl only."
+          fi
+
+      - name: Train distilled ranking model
+        run: |
+          if ls collective_inbox/*.jsonl 1>/dev/null 2>&1; then
+            python scripts/train_ranker.py --inbox collective_inbox/ --out memory/collective_ranker.json
+          else
+            echo "No .jsonl bundles available yet; skipping training."
+          fi
+
+      - name: Commit updated collective_ranker.json
+        run: |
+          rm -f collective_inbox/remote_collector.jsonl
+          if git status --porcelain memory/collective_ranker.json | grep -q .; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add memory/collective_ranker.json
+            git commit -m "chore(collective): update distilled transition ranker"
+            git push
+          else
+            echo "No change in collective_ranker.json"
+          fi
