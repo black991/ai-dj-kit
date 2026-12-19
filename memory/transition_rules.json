@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-19",
+  "description": "Machine-readable DJ transition rules loaded live by dj/live_club_server.py. Edit or expand this file as the agent learns new techniques.",
+  "available_transitions": [
+    "stem_acapella_bridge",
+    "stem_drum_bass_swap",
+    "stem_drum_transplant",
+    "mashup_bed_drop",
+    "loop_roll_drop",
+    "fakeout_drop",
+    "vinyl_brake_slam",
+    "backspin_drop",
+    "transform_chop_drop",
+    "reverb_freeze_drop",
+    "vocal_throw_cut",
+    "pitch_riser_drop",
+    "echo_out_atmos"
+  ],
+  "genre_modes": {
+    "auto": {
+      "label": "智能混搭 (Open-Format)",
+      "rules": [
+        { "if_bpm_diff_lte": 1.5, "if_next_drop_lte": 3.0, "use": "loop_roll_drop", "reason": "Exact tempo match with instant drop" },
+        { "if_bpm_diff_lte": 5.0, "use": "stem_drum_transplant", "reason": "Tight BPM allows live Re-Drum / drum transplant" },
+        { "if_bpm_diff_lte": 10.0, "use": "stem_drum_bass_swap", "reason": "Close BPM suits 4-stem drum/808/vocal swap" },
+        { "if_bpm_diff_gt": 16.0, "use": "pitch_riser_drop", "reason": "Large tempo jump masked smoothly by upward pitch riser" },
+        { "if_next_drop_lte": 3.0, "use": "vocal_throw_cut", "reason": "Crisp vocal echo throw clears room for instant Beat-1 drop" },
+        { "default": "stem_acapella_bridge", "reason": "Signature zero-clash acapella over new instrumental" }
+      ]
+    },
+    "hiphop": {
+      "label": "Hip-Hop / Trap 专场",
+      "preferred_cycle": [
+        "vocal_throw_cut",
+        "transform_chop_drop",
+        "vinyl_brake_slam",
+        "fakeout_drop",
+        "loop_roll_drop"
+      ],
+      "rules": [
+        { "if_bpm_diff_lte": 2.0, "use": "fakeout_drop", "reason": "High-impact Hip-Hop Drop Switch on exact tempo" },
+        { "if_bpm_diff_gt": 14.0, "use": "transform_chop_drop", "reason": "Rhythmic 1/8->1/16 chop cleanly resets tempo for Trap" },
+        { "default": "vocal_throw_cut", "reason": "Signature Hip-Hop word/line echo throw into next beat" }
+      ]
+    },
+    "afrobeats": {
+      "label": "Afrobeats / Amapiano 专场",
+      "preferred_cycle": [
+        "stem_drum_transplant",
+        "stem_acapella_bridge",
+        "stem_drum_bass_swap",
+        "loop_roll_drop"
+      ],
+      "rules": [
+        { "if_bpm_diff_lte": 8.5, "use": "stem_drum_transplant", "reason": "Layer shakers/percussion & swap log drum cleanly" },
+        { "if_bpm_diff_gt": 12.0, "use": "reverb_freeze_drop", "reason": "Float atmospheric tail before new log drum groove" },
+        { "default": "stem_acapella_bridge", "reason": "Keep Afro vocal floating while log drums swap below" }
+      ]
+    },
+    "ukg": {
+      "label": "UK Garage / 2-Step 专场",
+      "preferred_cycle": [
+        "backspin_drop",
+        "stem_drum_bass_swap",
+        "reverb_freeze_drop",
+        "pitch_riser_drop",
+        "fakeout_drop"
+      ],
+      "rules": [
+        { "if_bpm_diff_lte": 6.0, "use": "stem_drum_bass_swap", "reason": "Clean 2-step bass swap prevents sub cancellation" },
+        { "if_bpm_diff_gt": 15.0, "use": "backspin_drop", "reason": "Classic UKG wheel-up/backspin resets energy into 2-step" },
+        { "default": "reverb_freeze_drop", "reason": "Sound-system reverb wash out into crisp UKG drop" }
+      ]
+    }
+  }
+}

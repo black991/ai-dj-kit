@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MixxxMIDIPreset mixxxVersion="2.6+" schemaVersion="1">
+    <info>
+        <name>AI Music Studio Club Live + 4-Stem MIDI Controller v4</name>
+        <author>AI Music Studio</author>
+        <description>Mixxx 2.6 Native 4-Stem Companion Controller: Deck 1/2 transport, sync, 14-bit seek, volume, pregain, 3-band EQ, 4-Stem volume/mute, QuickEffect Filter, Echoverb HP, Loop Roll, Vinyl Brake, SoftStart, Spinback, Unfocused Direct Track Loader, Live AutoDJ Queue Ops, and native WAV recording.</description>
+    </info>
+    <controller id="AI_Music_Studio">
+        <scriptfiles>
+            <file functionprefix="AIMusicStudio" filename="AI_Music_Studio.js"/>
+        </scriptfiles>
+        <controls>
+            <!-- Deck 1 Basic: CC 10..19 -->
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x0A</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x0B</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x0C</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x0D</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x0E</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x0F</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x10</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x11</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x12</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x13</midino><options><script-binding/></options></control>
+
+            <!-- Deck 2 Basic: CC 20..29 -->
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x14</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x15</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x16</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x17</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x18</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x19</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x1A</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x1B</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x1C</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x1D</midino><options><script-binding/></options></control>
+
+            <!-- Master / Recording / Library / AutoDJ: CC 30..38 -->
+            <control><group>[Master]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x1E</midino><options><script-binding/></options></control>
+            <control><group>[Master]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x1F</midino><options><script-binding/></options></control>
+            <control><group>[Recording]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x20</midino><options><script-binding/></options></control>
+            <control><group>[Playlist]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x21</midino><options><script-binding/></options></control>
+            <control><group>[AutoDJ]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x22</midino><options><script-binding/></options></control>
+            <control><group>[AutoDJ]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x23</midino><options><script-binding/></options></control>
+            <control><group>[AutoDJ]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x24</midino><options><script-binding/></options></control>
+            <control><group>[Library]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x25</midino><options><script-binding/></options></control>
+            <control><group>[Library]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x26</midino><options><script-binding/></options></control>
+
+            <!-- Deck 1 FX / Loop / Trim / Keylock / Quantize / SyncMaster: CC 40..46 -->
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x28</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x29</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x2A</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x2B</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x2C</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x2D</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x2E</midino><options><script-binding/></options></control>
+
+            <!-- Deck 2 FX / Loop / Trim / Keylock / Quantize / SyncMaster: CC 50..56 -->
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x32</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x33</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x34</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x35</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x36</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x37</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x38</midino><options><script-binding/></options></control>
+
+            <!-- Deck 1 4-Stem Volume (60..63) & Mute (64..67) -->
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x3C</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x3D</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x3E</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x3F</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x40</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x41</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x42</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x43</midino><options><script-binding/></options></control>
+
+            <!-- Deck 2 4-Stem Volume (70..73) & Mute (74..77) -->
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x46</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x47</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x48</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x49</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x4A</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x4B</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x4C</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x4D</midino><options><script-binding/></options></control>
+
+            <!-- Deck 1 Club Live FX: Brake(80), Spinback(81), LoopRoll(82), PosHi(83), PosLo(84), PhaseSync(85), SoftStart(86) -->
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x50</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x51</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x52</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x53</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x54</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x55</midino><options><script-binding/></options></control>
+            <control><group>[Channel1]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x56</midino><options><script-binding/></options></control>
+
+            <!-- Deck 2 Club Live FX: Brake(90), Spinback(91), LoopRoll(92), PosHi(93), PosLo(94), PhaseSync(95), SoftStart(96) -->
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x5A</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x5B</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x5C</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x5D</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x5E</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x5F</midino><options><script-binding/></options></control>
+            <control><group>[Channel2]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x60</midino><options><script-binding/></options></control>
+
+            <!-- Live State Ping: CC 99 -->
+            <control><group>[Master]</group><key>AIMusicStudio.onCC</key><status>0xB0</status><midino>0x63</midino><options><script-binding/></options></control>
+        </controls>
+    </controller>
+</MixxxMIDIPreset>

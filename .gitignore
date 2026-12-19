@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.venv-gpu/
+
+# User local music, stems, recordings, DBs & personal taste (NEVER commit!)
+data/library/*
+!data/library/.gitkeep
+data/stems/*
+!data/stems/.gitkeep
+data/recordings/*
+!data/recordings/.gitkeep
+data/exports/*
+data/*.db
+data/*.sqlite
+
+memory/track_notes.json
+memory/track_profiles.json
+memory/dj_taste.json
+memory/transition_log.jsonl
+memory/user_preferences.json
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log

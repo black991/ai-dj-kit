@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mixxx 2.6 AI 打碟伴侣</title>
+<style>
+  :root {
+    --bg: #090c14; --card: #121827; --card2: #192136; --border: #283454;
+    --text: #f1f5f9; --muted: #94a3b8; --accent: #7c5cff; --cyan: #00d4ff;
+    --green: #16a34a; --green2: #22c55e; --red: #ef4444; --amber: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); padding: 14px; }
+  .wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 12px; }
+
+  button { background: var(--card2); border: 1px solid var(--border); color: var(--text); padding: 7px 12px; border-radius: 9px; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all .12s; }
+  button:hover:not(:disabled) { border-color: var(--cyan); }
+  button:active:not(:disabled) { transform: scale(0.97); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .btn-hero-start {
+    background: linear-gradient(135deg, #16a34a, #22c55e);
+    border: none; color: #fff; font-size: 15px; font-weight: 800;
+    padding: 11px 22px; border-radius: 11px;
+    box-shadow: 0 4px 18px rgba(34,197,94,.32);
+  }
+  .btn-hero-start:hover:not(:disabled) { filter: brightness(1.08); }
+  .btn-hero-pause {
+    background: rgba(245,158,11,.22); border: 1px solid var(--amber); color: #fef08a;
+    font-size: 15px; font-weight: 800; padding: 11px 22px; border-radius: 11px;
+  }
+  .btn-hero-next {
+    background: linear-gradient(135deg, var(--accent), #583bf5);
+    border: none; color: #fff; font-size: 14.5px; font-weight: 700;
+    padding: 11px 18px; border-radius: 11px;
+    box-shadow: 0 4px 16px rgba(124,92,255,.3);
+  }
+  button.primary { background: linear-gradient(135deg, var(--accent), #583bf5); border-color: transparent; color: #fff; }
+  button.play-pill { background: rgba(34,197,94,.2); border-color: #22c55e; color: #bbf7d0; }
+  button.danger { background: rgba(239,68,68,.16); border-color: var(--red); color: #fecaca; }
+  button.warn { background: rgba(245,158,11,.22); border-color: var(--amber); color: #fde68a; }
+  button.rec-on { background: var(--red); border-color: var(--red); color: #fff; }
+  button.active-pill { background: rgba(124,92,255,.28); border-color: var(--accent); color: #ddd6fe; }
+  button.on-cyan { background: rgba(0,212,255,.22); border-color: var(--cyan); color: #bae6fd; }
+  button.on-red { background: rgba(239,68,68,.28); border-color: var(--red); color: #fecaca; }
+  button.on-amber { background: rgba(245,158,11,.26); border-color: var(--amber); color: #fef08a; }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+  .hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: linear-gradient(180deg, #161e33, #111726); border: 1px solid #33426b; }
+  .hero-left { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .hero-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green2); box-shadow: 0 0 8px var(--green2); display: inline-block; }
+  .dot.off { background: var(--red); box-shadow: none; }
+
+  .now-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 12px; margin-top: 12px; }
+  @media (max-width: 860px) { .now-grid { grid-template-columns: 1fr; } }
+  .stage-box { background: var(--card2); border: 1px solid var(--border); border-radius: 11px; padding: 12px 14px; }
+  .stage-box.live { border-color: var(--cyan); }
+  .stage-label { font-size: 11.5px; color: var(--cyan); font-weight: 700; display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .stage-song { font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+  .stage-sub { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 8px; }
+  .prog-wrap { height: 10px; background: #090d16; border: 1px solid #2a3759; border-radius: 99px; overflow: hidden; cursor: pointer; }
+  .prog-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--green2), var(--cyan)); transition: width .25s linear; }
+
+  .style-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .style-chips button { padding: 5px 9px; font-size: 11.5px; border-radius: 99px; }
+
+  .grid2 { display: grid; grid-template-columns: 0.92fr 1.15fr; gap: 12px; }
+  @media (max-width: 880px) { .grid2 { grid-template-columns: 1fr; } }
+  .sec-head { font-size: 13px; font-weight: 700; color: #cbd5e1; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  input[type=text], input[type=password], select { background: #090d16; border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; }
+
+  .list { display: grid; gap: 6px; max-height: 300px; overflow-y: auto; padding-right: 2px; }
+  .item { background: var(--card2); border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; }
+  .item-info { min-width: 0; flex: 1; }
+  .item-title { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { font-size: 11px; color: var(--muted); }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: rgba(124,92,255,.22); color: #c4b5fd; }
+  .badge.live { background: rgba(34,197,94,.22); color: #86efac; }
+  .badge.busy { background: rgba(245,158,11,.25); color: #fde68a; }
+
+  .chat-box { background: #080b12; border: 1px solid var(--border); border-radius: 10px; padding: 9px; max-height: 135px; overflow-y: auto; display: grid; gap: 7px; margin-bottom: 8px; }
+  .msg { font-size: 12.5px; line-height: 1.42; display: flex; flex-direction: column; }
+  .msg.user { align-items: flex-end; }
+  .bubble { padding: 6px 10px; border-radius: 9px; max-width: 90%; background: #182036; border: 1px solid var(--border); }
+  .msg.user .bubble { background: var(--accent); border-color: transparent; }
+  .quick-prompts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .quick-prompts button { padding: 4px 9px; font-size: 11.5px; border-radius: 99px; color: #cbd5e1; }
+
+  details.adv { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; }
+  details.adv summary { cursor: pointer; font-size: 12px; color: var(--muted); font-weight: 600; user-select: none; }
+  .adv-body { margin-top: 10px; display: grid; gap: 10px; }
+  .adv-decks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 700px) { .adv-decks { grid-template-columns: 1fr; } }
+  .log { background: #07090f; border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-family: Consolas, monospace; font-size: 11px; color: #a5b4fc; max-height: 84px; overflow-y: auto; white-space: pre-wrap; }
+  .toast { position: fixed; right: 18px; bottom: 18px; background: #1e293b; border: 1px solid var(--cyan); color: #f8fafc; padding: 9px 14px; border-radius: 10px; font-size: 12.5px; box-shadow: 0 8px 24px rgba(0,0,0,.5); opacity: 0; pointer-events: none; transition: opacity .18s; z-index: 99; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ZONE 1: HERO ONE-CLICK AUTOPILOT & NOW PLAYING -->
+  <div class="card hero">
+    <div style="width:100%; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+      <div class="hero-left">
+        <button id="btnHeroStart" class="btn-hero-start" onclick="onHeroPlayClick()">▶ 一键启动 AI 打碟</button>
+        <button id="btnHeroNext" class="btn-hero-next" onclick="tr('auto')">⏭ 立刻丝滑切下一首</button>
+        <button id="btnAbort" class="warn" style="display:none;" onclick="post('/api/mixxx/master',{abort_reset:true},'已取消切歌并恢复正常播放')">🔄 取消切歌</button>
+        <button class="danger" onclick="post('/api/mixxx/master',{emergency_stop:true},'已全部停止')">⏹ 停止</button>
+      </div>
+
+      <div class="hero-right">
+        <span class="row" style="font-size:12px; color:var(--muted); margin-right:4px;">
+          <span id="dot" class="dot off"></span>
+          <span id="connTxt">连接中...</span>
+        </span>
+        <button id="btnAutoMix" onclick="toggleAutoMix()">🤖 自动连播: 关</button>
+        <select id="selPace" onchange="setMode({pace_mode:this.value})" title="自动切歌时机">
+          <option value="quick_mix">夜店快切</option>
+          <option value="full">完整播完</option>
+        </select>
+        <select id="selTiming" onchange="setMode({timing_mode:this.value})" title="切歌乐句对齐方式">
+          <option value="phrase_lock">🎯 顺乐句等段尾切</option>
+          <option value="loop_out">🔁 半截 Loop-Out 造乐尾</option>
+        </select>
+        <button id="btnRec" onclick="toggleRec()">⏺ 录音</button>
+        <button onclick="post('/api/mixxx/launch',{focus_window:true},'已将 Mixxx 2.6 窗口弹到前台')">🖥️ 弹出 Mixxx</button>
+      </div>
+    </div>
+
+    <!-- Clean Two-Box Stage: Now Playing & Next Up -->
+    <div class="now-grid" style="width:100%;">
+      <div class="stage-box live">
+        <div class="stage-label">
+          <span id="nowDeckTag">正在播放 · 主碟</span>
+          <span id="autoCountdown" class="badge">待机中 — 点左上角绿色按钮一键开播</span>
+        </div>
+        <div id="nowTitle" class="stage-song">尚未播放（点「▶ 一键启动 AI 打碟」自动选歌开播）</div>
+        <div class="stage-sub">
+          <span id="nowMeta">BPM —</span>
+          <span id="nowTime">0:00 / 0:00</span>
+        </div>
+        <div class="prog-wrap" onclick="seekActive(event)" title="点击任意位置跳进度"><div id="nowProg" class="prog-bar"></div></div>
+      </div>
+
+      <div class="stage-box">
+        <div class="stage-label">
+          <span id="nextDeckTag">下一首准备 · 备用碟</span>
+          <span class="sub">点下方任意招式即可<b>立刻按该方式切歌</b>：</span>
+        </div>
+        <div id="nextTitle" class="stage-song">自动待命（点一键启动或从下方曲库点歌）</div>
+        <div id="nextMeta" class="sub" style="margin-bottom:4px;">Mixxx 2.6 原生 4 轨混音引擎就绪</div>
+        <div id="pairReason" class="sub" style="color:#a5b4fc; margin-bottom:5px; line-height:1.35;"></div>
+        <div id="trChips" class="style-chips">
+          <button onclick="tr('silk_32beat_blend')">🌊 32拍丝滑长融</button>
+          <button onclick="tr('loop_out_blend')">🔁 Loop-Out 造乐尾</button>
+          <button onclick="tr('stem_acapella_bridge')">🎤 清唱叠新鼓</button>
+          <button onclick="tr('stem_drum_transplant')">🪘 鼓组移植</button>
+          <button onclick="tr('lpf_dark_swell')">🌑 低通暗涌浮出</button>
+          <button onclick="tr('echo_cloud_bridge')">☁️ 回声云雾桥</button>
+          <button onclick="tr('loop_compress_bridge')">🌀 Loop 压缩跨速</button>
+          <button onclick="tr('fakeout_drop')">⚡ 假停顿反转</button>
+          <button onclick="tr('vinyl_brake_slam')">💿 黑胶刹车</button>
+          <button onclick="tr('backspin_drop')">🌪️ 高速甩盘</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ZONE 1b: EAR FEEDBACK (feeds long-term taste memory) -->
+  <div id="fbCard" class="card" style="display:none; padding:10px 14px;">
+    <div class="row" style="justify-content:space-between;">
+      <div id="fbText" style="font-size:12.5px;"></div>
+      <div class="row">
+        <input id="fbNote" type="text" placeholder="可选：哪里不对/哪里好（如 多留两小节）" style="width:230px;" />
+        <button id="fbUp" class="play-pill" onclick="sendFeedback('up')">👍 接得好</button>
+        <button id="fbDown" class="danger" onclick="sendFeedback('down')">👎 接得不行</button>
+      </div>
+    </div>
+    <div id="tasteLine" class="sub" style="margin-top:5px;"></div>
+  </div>
+
+  <!-- ZONE 2: PLAYLIST & 31-TRACK POINT-AND-CLICK JUKEBOX -->
+  <div class="grid2">
+    <div class="card">
+      <div class="sec-head">
+        <span>📋 待播歌单 <span id="qCount" class="badge">0 首</span></span>
+        <span class="row">
+          <button style="padding:4px 9px; font-size:11.5px;" onclick="post('/api/queue/autofill',{count:8,randomize:true},'🎲 已重新智能编排 8 首歌')">🎲 智能换一批</button>
+          <button style="padding:4px 9px; font-size:11.5px;" onclick="post('/api/queue/clear',{},'已清空歌单')">清空</button>
+        </span>
+      </div>
+      <div id="qList" class="list"></div>
+    </div>
+
+    <div class="card">
+      <div class="sec-head">
+        <span>🎵 曲库点歌（<span id="libCount">0</span> 首 4 轨分轨 · 点「▶ 马上听」即点即播/即切）</span>
+        <input id="libSearch" type="text" placeholder="🔍 搜歌名 / 歌手 / BPM..." style="width:185px; padding:5px 9px; font-size:12px;" oninput="renderLib(true)" />
+      </div>
+      <div id="libList" class="list"></div>
+    </div>
+  </div>
+
+  <!-- ZONE 3: AI NATURAL LANGUAGE CHAT -->
+  <div class="card">
+    <div class="sec-head" style="margin-bottom:8px;">
+      <span>💬 一句话指挥 AI DJ</span>
+      <span class="row">
+        <select id="selGenre" onchange="setMode({genre_mode:this.value})" style="padding:4px 8px; font-size:11.5px;">
+          <option value="auto">风格：智能混搭</option>
+          <option value="hiphop">风格：Hip-Hop / Trap</option>
+          <option value="afrobeats">风格：Afrobeats</option>
+          <option value="ukg">风格：UK Garage</option>
+        </select>
+        <span id="llmBadge" class="badge">本地记忆引擎</span>
+        <button style="padding:4px 9px; font-size:11.5px;" onclick="toggleLlm()">⚙️ 接入大模型</button>
+      </span>
+    </div>
+    <div id="llmPanel" style="display:none; background:#0d1220; border:1px solid #3c4678; border-radius:9px; padding:9px; margin-bottom:8px; gap:6px;">
+      <div class="row">
+        <select id="llmPreset" onchange="applyPreset()"></select>
+        <input id="llmUrl" type="text" placeholder="Base URL" style="flex:1; min-width:190px;" />
+        <input id="llmModel" type="text" placeholder="Model" style="width:160px;" />
+      </div>
+      <div class="row">
+        <input id="llmKey" type="password" placeholder="粘贴 API Key（本地 Ollama 免填；仅存本次内存）" style="flex:1; min-width:200px;" />
+        <button class="primary" onclick="saveTestLlm()">保存并测试</button>
+        <button onclick="clearLlm()">清除</button>
+        <span id="llmMsg" class="sub"></span>
+      </div>
+    </div>
+    <div id="chatBox" class="chat-box"></div>
+    <div class="quick-prompts">
+      <button onclick="quickChat('现在用滚鼓炸过去')">🔥 滚鼓炸过去</button>
+      <button onclick="quickChat('用清唱叠新鼓丝滑切歌')">🎤 清唱叠新鼓切歌</button>
+      <button onclick="quickChat('来个高速甩盘切下一首')">🌀 甩盘切下一首</button>
+      <button onclick="quickChat('现在放什么歌')">🎵 现在放什么</button>
+    </div>
+    <div class="row">
+      <input id="chatIn" type="text" style="flex:1;" placeholder="直接打字：我想听 FE!N / 下一首放 Open Arms / 切歌丝滑一点 / 切早了..." onkeydown="if(event.key==='Enter') sendChat()" />
+      <button class="primary" onclick="sendChat()">发送</button>
+    </div>
+  </div>
+
+  <!-- COLLAPSED ADVANCED PANEL (keeps main view clean & uncluttered!) -->
+  <details class="adv">
+    <summary>🎛️ 展开高级微调与运行日志（总音量、Crossfader、单碟滤波/回声/Loop/手动装 D1·D2）</summary>
+    <div class="adv-body">
+      <div class="row" style="gap:16px;">
+        <span class="sub">主输出音量</span>
+        <input id="gainSlider" type="range" min="0.1" max="1.2" step="0.02" value="0.54" style="width:180px; accent-color:var(--cyan);" oninput="onGainInput(this.value)" />
+        <span id="gainVal" class="sub" style="width:38px;">54%</span>
+        <span class="sub" style="margin-left:12px;">Crossfader</span>
+        <button style="padding:3px 7px; font-size:11px;" onclick="setXf(-1)">◀ D1</button>
+        <input id="xfSlider" type="range" min="-1" max="1" step="0.02" value="0" style="width:180px; accent-color:var(--cyan);" oninput="onXfInput(this.value)" />
+        <button style="padding:3px 7px; font-size:11px;" onclick="setXf(0)">居中</button>
+        <button style="padding:3px 7px; font-size:11px;" onclick="setXf(1)">D2 ▶</button>
+      </div>
+      <div class="adv-decks">
+        <div class="stage-box">
+          <div class="sub" style="margin-bottom:6px; font-weight:700;">DECK 1 单碟效果开关</div>
+          <div class="row">
+            <button onclick="dk(1,'toggle_play')">播/停</button>
+            <button onclick="dk(1,'cue0')">归零</button>
+            <button id="d1Bass" onclick="dk(1,'toggle_bass')">切低音</button>
+            <button id="d1Hpf" onclick="dk(1,'toggle_hpf')">高通</button>
+            <button id="d1Lpf" onclick="dk(1,'toggle_lpf')">低通</button>
+            <button id="d1Echo" onclick="dk(1,'toggle_echo')">回声</button>
+            <button id="d1Loop4" onclick="dk(1,'loop4')">4拍Loop</button>
+            <button onclick="dk(1,'brake')">刹车</button>
+            <button onclick="dk(1,'backspin')">甩盘</button>
+            <button onclick="dk(1,'reset')">复位</button>
+          </div>
+        </div>
+        <div class="stage-box">
+          <div class="sub" style="margin-bottom:6px; font-weight:700;">DECK 2 单碟效果开关</div>
+          <div class="row">
+            <button onclick="dk(2,'toggle_play')">播/停</button>
+            <button onclick="dk(2,'cue0')">归零</button>
+            <button id="d2Bass" onclick="dk(2,'toggle_bass')">切低音</button>
+            <button id="d2Hpf" onclick="dk(2,'toggle_hpf')">高通</button>
+            <button id="d2Lpf" onclick="dk(2,'toggle_lpf')">低通</button>
+            <button id="d2Echo" onclick="dk(2,'toggle_echo')">回声</button>
+            <button id="d2Loop4" onclick="dk(2,'loop4')">4拍Loop</button>
+            <button onclick="dk(2,'brake')">刹车</button>
+            <button onclick="dk(2,'backspin')">甩盘</button>
+            <button onclick="dk(2,'reset')">复位</button>
+          </div>
+        </div>
+      </div>
+      <div id="logBox" class="log">正在连接 Mixxx 2.6...</div>
+    </div>
+  </details>
+
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+let ST = null, PRESETS = [], INITED = false;
+let LAST_CHAT_SIG = '', LAST_Q_SIG = '__init__', LAST_LIB_SIG = '__init__', LAST_LOG_SIG = '';
+let xfTimer = null, gainTimer = null, draggingXfUntil = 0, draggingGainUntil = 0;
+let heroBusy = false;
+
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const fmt = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+let toastTimer = null;
+function showToast(msg) {
+  if (!msg) return;
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2300);
+}
+
+async function post(url, body = {}, toastMsg = '') {
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json();
+    if (d && d.ok === false && d.msg) showToast('⚠️ ' + d.msg);
+    else if (toastMsg) showToast(toastMsg);
+    refresh();
+    return d;
+  } catch (e) {
+    showToast('❌ 请求失败: ' + e.message);
+    return { ok: false };
+  }
+}
+
+async function onHeroPlayClick() {
+  if (heroBusy) return;
+  const playing = ST && ST.is_playing;
+  if (playing) {
+    const act = ST ? ST.active_deck : 1;
+    await post('/api/mixxx/deck', { deck: act, action: 'pause' }, '⏸ 已暂停播放');
+    return;
+  }
+  heroBusy = true;
+  const btn = document.getElementById('btnHeroStart');
+  btn.textContent = '⏳ 正在装碟启动...';
+  btn.disabled = true;
+  showToast('🚀 正在自动装歌并启动 Mixxx 2.6 打碟...');
+  try {
+    const res = await post('/api/one_click_start', {});
+    if (res && res.ok) {
+      showToast('▶ 已开播！AI 自动 4 轨接歌运行中');
+    }
+  } finally {
+    heroBusy = false;
+    btn.disabled = false;
+    refresh();
+  }
+}
+
+function playSongNow(track_id, title) {
+  const isPlaying = ST && ST.is_playing;
+  return post('/api/play_track', { track_id }, isPlaying ? `⚡ 正在丝滑切入《${title}》...` : `▶ 正在装碟开播《${title}》...`);
+}
+
+function dk(deck, action, value = 0) { return post('/api/mixxx/deck', { deck, action, value }); }
+function tr(style) { return post('/api/mixxx/transition', { style }, '⚡ 正在执行 Mixxx 4 轨切歌...'); }
+function setMode(body) { return post('/api/mode', body); }
+function toggleAutoMix() {
+  const next = !(ST && ST.auto_mix_enabled);
+  return post('/api/mode', { auto_mix: next }, next ? '🤖 自动连播已开启' : '已切换为手动切歌');
+}
+function toggleRec() {
+  const next = !(ST && ST.mixxx_state && ST.mixxx_state.rec);
+  return post('/api/mixxx/master', { recording: next }, next ? '⏺ 开始无损 WAV 录音' : '⏹ 录音已保存至 data/recordings/');
+}
+
+function seekActive(ev) {
+  const act = ST ? ST.active_deck : 1;
+  const rect = ev.currentTarget.getBoundingClientRect();
+  const frac = Math.max(0, Math.min(0.995, (ev.clientX - rect.left) / Math.max(1, rect.width)));
+  dk(act, 'seek', frac);
+}
+
+function setXf(val) {
+  draggingXfUntil = Date.now() + 600;
+  document.getElementById('xfSlider').value = val;
+  post('/api/mixxx/master', { crossfader: val });
+}
+function onXfInput(val) {
+  draggingXfUntil = Date.now() + 800;
+  clearTimeout(xfTimer);
+  xfTimer = setTimeout(() => fetch('/api/mixxx/master', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ crossfader: parseFloat(val) })
+  }), 55);
+}
+function onGainInput(val) {
+  draggingGainUntil = Date.now() + 800;
+  document.getElementById('gainVal').textContent = Math.round(parseFloat(val) * 100) + '%';
+  clearTimeout(gainTimer);
+  gainTimer = setTimeout(() => fetch('/api/mixxx/master', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ gain: parseFloat(val) })
+  }), 55);
+}
+
+function toggleLlm() {
+  const p = document.getElementById('llmPanel');
+  p.style.display = p.style.display === 'grid' ? 'none' : 'grid';
+}
+function applyPreset() {
+  const p = PRESETS.find(x => x.id === document.getElementById('llmPreset').value);
+  if (p) { document.getElementById('llmUrl').value = p.base_url; document.getElementById('llmModel').value = p.model; }
+}
+async function saveTestLlm() {
+  const m = document.getElementById('llmMsg'); m.textContent = '测试中...';
+  await post('/api/llm/config', { base_url: document.getElementById('llmUrl').value, model: document.getElementById('llmModel').value, api_key: document.getElementById('llmKey').value });
+  const t = await post('/api/llm/test', {});
+  m.style.color = t.ok ? '#4ade80' : '#f87171';
+  m.textContent = t.ok ? `✅ 已连接 (${t.model})` : `❌ ${t.error}`;
+  if (t.ok) document.getElementById('llmKey').value = '';
+}
+async function clearLlm() { await post('/api/llm/clear', {}); document.getElementById('llmMsg').textContent = '已清除'; }
+
+async function sendFeedback(rating) {
+  const note = document.getElementById('fbNote').value.trim();
+  const r = await post('/api/feedback', { rating, note });
+  if (r && r.ok) {
+    document.getElementById('fbNote').value = '';
+    showToast((rating === 'up' ? '👍' : '👎') + ' 已记进听感记忆：' + (r.style_label || ''));
+  }
+}
+
+async function quickChat(txt) { await post('/api/chat', { message: txt }); }
+async function sendChat() {
+  const el = document.getElementById('chatIn');
+  const m = el.value.trim();
+  if (!m) return;
+  el.value = '';
+  await post('/api/chat', { message: m });
+}
+
+function renderQueue() {
+  const q = (ST && ST.autodj_queue) || [];
+  const sig = JSON.stringify(q.map(x => x.track_id)) + '::' + Boolean(ST && ST.is_playing);
+  document.getElementById('qCount').textContent = q.length + ' 首';
+  if (sig === LAST_Q_SIG) return;
+  LAST_Q_SIG = sig;
+  document.getElementById('qList').innerHTML = q.map(x => {
+    const safeName = esc(x.label).replace(/'/g, "\\'");
+    return `
+    <div class="item">
+      <div class="item-info">
+        <div class="item-title">${x.position}. ${esc(x.label)}</div>
+        <div class="sub">BPM ${x.bpm} · ${esc(x.camelot)} · ${fmt(x.duration_sec)}</div>
+      </div>
+      <div class="row">
+        <button class="play-pill" style="padding:4px 9px;font-size:11.5px;" onclick="playSongNow(${x.track_id},'${safeName}')">▶ 切这首</button>
+        <button style="padding:4px 8px;font-size:11.5px;" onclick="post('/api/queue/remove',{track_id:${x.track_id}},'已移除')">✕</button>
+      </div>
+    </div>`;
+  }).join('') || '<div class="sub" style="padding:12px 4px;">歌单为空 — 点左上角「▶ 一键启动 AI 打碟」会自动帮你排好一整套歌单，也可以从右侧自由点歌！</div>';
+}
+
+function renderLib(force = false) {
+  if (!ST || !ST.library) return;
+  const kw = (document.getElementById('libSearch').value || '').trim().toLowerCase();
+  const sig = ST.library.length + '::' + kw;
+  document.getElementById('libCount').textContent = ST.library.length;
+  if (!force && sig === LAST_LIB_SIG) return;
+  LAST_LIB_SIG = sig;
+
+  const filtered = ST.library.filter(t => !kw || t.label.toLowerCase().includes(kw) || String(t.bpm).includes(kw) || (t.camelot || '').toLowerCase().includes(kw));
+  document.getElementById('libList').innerHTML = filtered.map(t => {
+    const safeName = esc(t.title).replace(/'/g, "\\'");
+    return `
+    <div class="item">
+      <div class="item-info">
+        <div class="item-title">${esc(t.label)}</div>
+        <div class="sub">BPM ${t.bpm} · ${esc(t.camelot)} · ${fmt(t.duration_sec)}${t.intro_label ? ' · ' + esc(t.intro_label) : ''}</div>
+      </div>
+      <div class="row">
+        <button class="play-pill" style="padding:5px 10px;font-size:11.5px;" title="没播时立即开播，播放中自动丝滑切到这首" onclick="playSongNow(${t.id},'${safeName}')">▶ 马上听</button>
+        <button class="primary" style="padding:5px 9px;font-size:11.5px;" title="排到下一首并装入备用碟" onclick="post('/api/queue/add',{track_id:${t.id},front:true},'⏫ 下一首已设为: ${safeName}')">⏫ 下一首</button>
+        <button style="padding:5px 9px;font-size:11.5px;" onclick="post('/api/queue/add',{track_id:${t.id},front:false},'➕ 已加入歌单: ${safeName}')">+歌单</button>
+      </div>
+    </div>`;
+  }).join('') || '<div class="sub">没有找到匹配的歌曲</div>';
+}
+
+async function refresh() {
+  try {
+    ST = await (await fetch('/api/state')).json();
+    const ok = ST.midi_connected;
+    document.getElementById('dot').className = 'dot' + (ok ? '' : ' off');
+    document.getElementById('connTxt').textContent = ok ? 'Mixxx 2.6 已连接' : '未连接 Mixxx';
+
+    const ms = ST.mixxx_state || {};
+    const playing = !!ST.is_playing;
+
+    if (!heroBusy) {
+      const btnHero = document.getElementById('btnHeroStart');
+      if (playing) {
+        btnHero.textContent = '⏸ 暂停播放';
+        btnHero.className = 'btn-hero-pause';
+      } else {
+        btnHero.textContent = '▶ 一键启动 AI 打碟';
+        btnHero.className = 'btn-hero-start';
+      }
+    }
+
+    document.getElementById('btnHeroNext').disabled = !!ST.transitioning;
+    document.getElementById('btnAbort').style.display = ST.transitioning ? 'inline-block' : 'none';
+    document.querySelectorAll('#trChips button').forEach(b => { b.disabled = !!ST.transitioning; });
+
+    document.getElementById('btnAutoMix').textContent = '🤖 自动连播: ' + (ST.auto_mix_enabled ? '开' : '关');
+    document.getElementById('btnAutoMix').className = ST.auto_mix_enabled ? 'active-pill' : '';
+    if (document.activeElement.id !== 'selPace' && ST.pace_mode) document.getElementById('selPace').value = ST.pace_mode;
+    if (document.activeElement.id !== 'selTiming' && ST.timing_mode) document.getElementById('selTiming').value = ST.timing_mode;
+    if (document.activeElement.id !== 'selGenre' && ST.genre_mode) document.getElementById('selGenre').value = ST.genre_mode;
+
+    document.getElementById('btnRec').textContent = ms.rec ? '⏹ 停止录音' : '⏺ 录音';
+    document.getElementById('btnRec').className = ms.rec ? 'rec-on' : '';
+
+    // Stage: Now Playing (active deck) & Next Up (idle deck / queue[0])
+    const act = ST.active_deck || 1;
+    const idle = act === 1 ? 2 : 1;
+    const dAct = ms['d' + act] || {};
+    const dIdle = ms['d' + idle] || {};
+    const mAct = (ST.deck_meta || {})['d' + act];
+    const mIdle = (ST.deck_meta || {})['d' + idle];
+    const qHead = (ST.autodj_queue || [])[0];
+
+    document.getElementById('nowDeckTag').textContent = `正在播放 · Mixxx Deck ${act}` + (dAct.stems >= 4 ? ' (原生 4 轨)' : '');
+    document.getElementById('nowTitle').textContent = mAct ? mAct.label : (dAct.dur > 0 ? `Mixxx Deck ${act} 已装入曲目` : '尚未播放（点左上角「▶ 一键启动 AI 打碟」立即开播）');
+    document.getElementById('nowMeta').textContent = mAct ? `BPM ${dAct.bpm || mAct.bpm} · 调性 ${mAct.camelot || '—'}${mAct.outro_label ? ' · 尾奏：' + mAct.outro_label : ''}` : `BPM ${dAct.bpm || '—'}`;
+    const curSec = (dAct.pos || 0) * (dAct.dur || 0);
+    document.getElementById('nowTime').textContent = `${fmt(curSec)} / ${fmt(dAct.dur || 0)}`;
+    document.getElementById('nowProg').style.width = `${Math.min(100, Math.max(0, (dAct.pos || 0) * 100)).toFixed(1)}%`;
+
+    const cdEl = document.getElementById('autoCountdown');
+    if (ST.transitioning) {
+      cdEl.textContent = '⚡ 正在混音切歌：' + (ST.transition_label || '');
+      cdEl.className = 'badge busy';
+    } else if (playing && ST.auto_mix_enabled && typeof ST.auto_cut_remaining_sec === 'number') {
+      cdEl.textContent = `⏱ 约 ${ST.auto_cut_remaining_sec} 秒后自动混音切下一首`;
+      cdEl.className = 'badge live';
+    } else if (playing) {
+      cdEl.textContent = '● 正在播放（手动切歌模式）';
+      cdEl.className = 'badge live';
+    } else {
+      cdEl.textContent = '待机中 — 点绿色按钮一键开播';
+      cdEl.className = 'badge';
+    }
+
+    document.getElementById('nextDeckTag').textContent = `下一首准备 · Mixxx Deck ${idle}`;
+    if (mIdle) {
+      document.getElementById('nextTitle').textContent = mIdle.label;
+      document.getElementById('nextMeta').textContent = `BPM ${dIdle.bpm || mIdle.bpm} · 调性 ${mIdle.camelot || '—'}${mIdle.intro_label ? ' · 前奏：' + mIdle.intro_label : ''}`;
+    } else if (qHead) {
+      document.getElementById('nextTitle').textContent = qHead.label;
+      document.getElementById('nextMeta').textContent = `BPM ${qHead.bpm} · 即将预载至备用碟`;
+    } else {
+      document.getElementById('nextTitle').textContent = '自动待命（点任意切歌按钮也会自动挑歌接上）';
+      document.getElementById('nextMeta').textContent = 'AI 会根据双曲结构档案自动定制接法';
+    }
+    const prEl = document.getElementById('pairReason');
+    if (ST.pairwise_preview_reason) {
+      prEl.textContent = `🧠 AI 推荐【${ST.pairwise_preview_style || '智能混音'}】：${ST.pairwise_preview_reason}`;
+    } else {
+      prEl.textContent = '';
+    }
+
+    // Advanced deck state highlights
+    [1, 2].forEach(n => {
+      const d = ms['d' + n] || {};
+      const bassKilled = typeof d.eq_low === 'number' && d.eq_low < 0.25;
+      document.getElementById('d' + n + 'Bass').className = bassKilled ? 'on-red' : '';
+      const flt = typeof d.filter === 'number' ? d.filter : 0.5;
+      document.getElementById('d' + n + 'Hpf').className = flt > 0.56 ? 'on-amber' : '';
+      document.getElementById('d' + n + 'Lpf').className = flt < 0.44 ? 'on-amber' : '';
+      document.getElementById('d' + n + 'Echo').className = (d.echo || 0) > 0.05 ? 'on-cyan' : '';
+      document.getElementById('d' + n + 'Loop4').className = d.loop ? 'active-pill' : '';
+    });
+
+    if (Date.now() > draggingXfUntil && document.activeElement.id !== 'xfSlider' && typeof ms.xf === 'number') {
+      document.getElementById('xfSlider').value = ms.xf;
+    }
+    if (Date.now() > draggingGainUntil && document.activeElement.id !== 'gainSlider' && typeof ms.master_gain === 'number') {
+      document.getElementById('gainSlider').value = ms.master_gain;
+      document.getElementById('gainVal').textContent = Math.round(ms.master_gain * 100) + '%';
+    }
+
+    if (ST.llm_status) {
+      const ls = ST.llm_status;
+      document.getElementById('llmBadge').textContent = ls.configured ? `🧠 ${ls.model}` : '本地记忆引擎';
+      if (!INITED && ls.presets) {
+        INITED = true; PRESETS = ls.presets;
+        document.getElementById('llmPreset').innerHTML = PRESETS.map(p => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join('');
+        document.getElementById('llmUrl').value = ls.base_url;
+        document.getElementById('llmModel').value = ls.model;
+      }
+    }
+
+    renderQueue();
+    renderLib(false);
+
+    const fbCard = document.getElementById('fbCard');
+    const lt = ST.last_transition;
+    if (lt) {
+      fbCard.style.display = 'block';
+      const done = lt.feedback && lt.feedback !== 'neutral';
+      document.getElementById('fbText').innerHTML =
+        `🎧 刚才 <b>${esc(lt.at)}</b> 用【${esc(lt.style_label || '')}】接歌：${esc(lt.from_label || '')} ➔ ${esc(lt.to_label || '')}` +
+        (done ? ` · <span style="color:#86efac;">已评：${lt.feedback === 'up' ? '👍' : '👎'}</span>` : ' · 听感如何？');
+    }
+    const tc = ST.taste_counts || {};
+    const ts = (ST.taste_styles || []).map(x => `${x[0]} ${x[1] > 0 ? '+' : ''}${x[1]}`).join('，');
+    document.getElementById('tasteLine').textContent = `已学习：👍 ${tc.up || 0} 次 / 👎 ${tc.down || 0} 次` + (ts ? `｜偏好排序：${ts}` : '');
+
+    const cs = ST.chat_history || [];
+    const chatSig = cs.length + '::' + (cs.length ? cs[cs.length - 1].text : '');
+    if (chatSig !== LAST_CHAT_SIG) {
+      LAST_CHAT_SIG = chatSig;
+      const b = document.getElementById('chatBox');
+      b.innerHTML = cs.map(m => `<div class="msg ${m.role}"><div class="bubble">${esc(m.text)}</div><div class="sub">${m.role === 'user' ? '你' : 'AI DJ'} ${m.at || ''}${m.style ? ' · 接法: ' + esc(m.style) : ''}</div></div>`).join('');
+      b.scrollTop = b.scrollHeight;
+    }
+
+    const logText = (ST.logs || []).slice(-12).join('\n');
+    if (logText !== LAST_LOG_SIG) {
+      LAST_LOG_SIG = logText;
+      const lb = document.getElementById('logBox');
+      lb.textContent = logText;
+      lb.scrollTop = lb.scrollHeight;
+    }
+  } catch (e) {
+    document.getElementById('dot').className = 'dot off';
+  }
+}
+
+setInterval(refresh, 750);
+refresh();
+</script>
+</body>
+</html>
